@@ -45,7 +45,8 @@ fi
 [[ "$op:$method" == create:POST || "$op:$method" == update:PATCH || "$op:$method" == update:PUT ]] || fail 'Допустимы POST для create и PATCH или PUT для update. Для частичных изменений используйте PATCH, если API не поддерживает частичный PUT.'
 
 body=$(jq -ces --arg op "$op" --argjson settings "$settings" '
-  ["code","path","permissions","browserPath","teamName","projectKey","moduleKey"] as $allowed
+  ["code", "businessName", "projectKey", "moduleKey", "path", "browserPath",
+   "permissions", "responsibleFullName", "responsibleEmail", "teamName"] as $allowed
   | if length != 1 or (.[0] | type) != "object" then error("ожидается один объект JSON") else .[0] end
   | . as $data
   | if any(keys[]; . as $k | ($allowed | index($k)) == null) then error("неизвестное поле") else . end
