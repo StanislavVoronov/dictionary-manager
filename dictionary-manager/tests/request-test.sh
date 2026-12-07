@@ -45,7 +45,7 @@ jq '.baseUrl = "https://example.test/api/"
     | .operations.create.route = "/entries"
     | .operations.update.url = "https://example.test/api/entries/{code}"' "$root/config.json" > "$DICTIONARY_CONFIG"
 cat > create.json <<'JSON'
-{"code":"ci12345_profile","businessName":"Профиль клиента","projectKey":"ci12345","moduleKey":"profile","path":"/public/profile","browserPath":"/profile","permissions":["profile.read"],"responsibleFullName":"Петров Пётр Иванович","responsibleEmail":"owner@example.test"}
+{"code":"ci12345_profile","businessName":"Профиль клиента","projectKey":"ci12345","moduleKey":"profile","path":"/static/profile","browserPath":"/profile","permissions":["profile.read"],"responsibleFullName":"Петров Пётр Иванович","responsibleEmail":"owner@example.test"}
 JSON
 printf '{"code":"ci12345_profile","teamName":"Профиль"}\n' > update.json
 request() { bash "$root/scripts/request.sh" "$@"; }
@@ -57,6 +57,11 @@ grep -qx 'PATCH https://example.test/api/entries/ci12345_profile' preview
 sed '1d' preview | jq -e --slurpfile expected update.json '. == $expected[0]' >/dev/null
 [[ ! -e $CURL_TRACE ]]
 reject create update.json
+jq '.path = "/public/profile"' create.json > bad.json
+reject create bad.json
+printf '{"code":"ci12345_profile","path":"/static-profile"}\n' > bad.json
+reject update bad.json
+reject update bad.json --send
 for field in businessName responsibleFullName responsibleEmail; do
   jq --arg field "$field" 'del(.[$field])' create.json > bad.json
   reject create bad.json --send

@@ -56,6 +56,8 @@ body=$(jq -ces --arg op "$op" --argjson settings "$settings" '
     then ((.value | type) != "array" or any(.value[]; type != "string" or test("[^[:space:]]") == false))
     else (.value | type != "string" or test("[^[:space:]]") == false) end)
     then error("ожидаются непустые строки и массив строк для permissions") else . end
+  | if has("path") and ((.path // "") | startswith("/static/") | not)
+    then error("публичный путь должен начинаться с /static/") else . end
   | if $op == "update" and length < 2 then error("укажите хотя бы одно изменение кроме code") else . end
 ' -- "$payload")
 if [[ $route == *'{code}'* ]]; then
