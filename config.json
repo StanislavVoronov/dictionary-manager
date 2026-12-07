@@ -1,0 +1,17 @@
+{
+  "baseUrl": null,
+  "auth": "none",
+  "operations": {
+    "create": {
+      "method": "POST",
+      "route": null,
+      "requiredFields": ["code", "path", "permissions", "browserPath", "teamName", "projectKey", "moduleKey"]
+    },
+    "update": {
+      "method": "PATCH",
+      "route": null,
+      "requiredFields": ["code"],
+      "codeInBody": true
+    }
+  }
+}

@@ -1,0 +1,5 @@
+.env
+.env.*
+config.local.json
+payload*.json
+.DS_Store
