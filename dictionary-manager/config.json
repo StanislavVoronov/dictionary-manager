@@ -7,12 +7,14 @@
       "route": null,
       "requiredFields": [
         "code",
-        "path",
-        "permissions",
-        "browserPath",
-        "teamName",
+        "businessName",
         "projectKey",
-        "moduleKey"
+        "moduleKey",
+        "path",
+        "browserPath",
+        "permissions",
+        "responsibleFullName",
+        "responsibleEmail"
       ],
       "url": null
     },
