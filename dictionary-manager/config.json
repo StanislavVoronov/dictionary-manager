@@ -5,13 +5,24 @@
     "create": {
       "method": "POST",
       "route": null,
-      "requiredFields": ["code", "path", "permissions", "browserPath", "teamName", "projectKey", "moduleKey"]
+      "requiredFields": [
+        "code",
+        "path",
+        "permissions",
+        "browserPath",
+        "teamName",
+        "projectKey",
+        "moduleKey"
+      ],
+      "url": null
     },
     "update": {
       "method": "PATCH",
       "route": null,
-      "requiredFields": ["code"],
-      "codeInBody": true
+      "requiredFields": [
+        "code"
+      ],
+      "url": null
     }
   }
 }

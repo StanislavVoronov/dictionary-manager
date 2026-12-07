@@ -16,14 +16,14 @@ config=${DICTIONARY_CONFIG:-"$root/config.local.json"}
 settings=$(jq -ces --arg op "$op" '
   if length != 1 then error("ожидается один объект конфигурации") else .[0] end
   | . as $cfg | .operations[$op] as $entry
-  | if (($cfg.baseUrl | type) != "string") or (($entry.route | type) != "string")
-    then error("настройте baseUrl и route") else . end
+  | if $entry.url != null then
+      if (($entry.url | type) != "string") or $entry.route != null
+      then error("задайте либо полный url, либо baseUrl и route") else . end
+    elif (($cfg.baseUrl | type) != "string") or (($entry.route | type) != "string")
+      then error("настройте url или baseUrl и route") else . end
   | if ($entry.requiredFields | type) != "array" then error("настройте requiredFields") else . end
-  | if ($entry | has("codeInBody")) and (($entry.codeInBody | type) != "boolean")
-    then error("codeInBody должен быть boolean") else . end
-  | {baseUrl, auth, method: $entry.method, route: $entry.route,
-     requiredFields: $entry.requiredFields,
-     codeInBody: (if $entry | has("codeInBody") then $entry.codeInBody else true end)}
+  | {baseUrl, auth, method: $entry.method, route: $entry.route, url: $entry.url,
+     requiredFields: $entry.requiredFields}
 ' -- "$config")
 base=$(jq -r '.baseUrl' <<<"$settings")
 route=$(jq -r '.route' <<<"$settings")
@@ -31,7 +31,16 @@ method=$(jq -r '.method' <<<"$settings")
 auth=$(jq -r '.auth' <<<"$settings")
 base_re='^https://[[:alnum:].-]+(:[0-9]+)?(/[[:alnum:]._%~-]+)*/?$'
 route_re='^(/[[:alnum:]._%~{}-]+)+/?$'
-[[ $base =~ $base_re && $route =~ $route_re ]] || fail 'Нужны HTTPS baseUrl и относительный route без query или fragment.'
+configured=$(jq -r '.url // empty' <<<"$settings")
+if [[ $(jq -r '.url != null' <<<"$settings") == true ]]; then
+  target_re='^(https://[[:alnum:].-]+(:[0-9]+)?)(/.*)?$'
+  [[ $configured =~ $target_re ]] || fail 'url должен быть полным HTTPS-адресом.'
+  base=${BASH_REMATCH[1]}
+  route=${BASH_REMATCH[3]}
+  [[ -z $route || $route == / || $route =~ $route_re ]] || fail 'url должен быть без query или fragment.'
+else
+  [[ $base =~ $base_re && $route =~ $route_re ]] || fail 'Нужны HTTPS baseUrl и относительный route без query или fragment.'
+fi
 [[ $auth == none || $auth == bearer ]] || fail 'auth должен быть none или bearer.'
 [[ "$op:$method" == create:POST || "$op:$method" == update:PATCH || "$op:$method" == update:PUT ]] || fail 'Допустимы POST для create и PATCH или PUT для update. Для частичных изменений используйте PATCH, если API не поддерживает частичный PUT.'
 
@@ -54,11 +63,8 @@ if [[ $route == *'{code}'* ]]; then
   [[ $code != . && $code != .. ]] || fail 'Недопустимый код для сегмента URL.'
   code=$(jq -r '.code | @uri' <<<"$body")
   route=${route//\{code\}/$code}
-elif [[ $op == update && $(jq -r '.codeInBody' <<<"$settings") == false ]]; then
-  fail 'Если codeInBody выключен, маршрут update должен содержать {code}.'
 fi
 [[ $route != *'{'* && $route != *'}'* ]] || fail 'Неизвестная подстановка в маршруте.'
-if [[ $op == update && $(jq -r '.codeInBody' <<<"$settings") == false ]]; then body=$(jq -c 'del(.code)' <<<"$body"); fi
 url="${base%/}$route"
 
 if [[ $mode != --send ]]; then

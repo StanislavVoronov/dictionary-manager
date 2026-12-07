@@ -7,6 +7,7 @@ trap 'rm -rf -- "$tmp"' EXIT
 cd "$tmp"
 export DICTIONARY_CONFIG="$tmp/config.local.json"
 export CURL_TRACE="$tmp/trace"
+export EXPECTED_CREATE="$tmp/create.json" EXPECTED_UPDATE="$tmp/update.json"
 export PATH="$tmp/bin:$PATH"
 mkdir bin
 # Test double: consumes the actual curl args and input, never opens a socket.
@@ -31,10 +32,10 @@ while [[ $# -gt 0 ]]; do
 done
 if [[ $method == PATCH ]]; then
   [[ $url == 'https://example.test/api/entries/ci12345_profile' ]]
-  jq -e '(.teamName == "Профиль") and (has("code") | not)' >/dev/null
+  jq -e --slurpfile expected "$EXPECTED_UPDATE" '. == $expected[0]' >/dev/null
 else
   [[ $method == POST && $url == 'https://example.test/api/entries' ]]
-  jq -e '(.code == "ci12345_profile") and (.permissions == ["profile.read"])' >/dev/null
+  jq -e --slurpfile expected "$EXPECTED_CREATE" '. == $expected[0]' >/dev/null
 fi
 printf '{"mock":true}\n' > "$response"
 printf '%s' "${MOCK_STATUS:-200}"
@@ -42,8 +43,7 @@ MOCK
 chmod +x bin/curl
 jq '.baseUrl = "https://example.test/api/"
     | .operations.create.route = "/entries"
-    | .operations.update.route = "/entries/{code}"
-    | .operations.update.codeInBody = false' "$root/config.json" > "$DICTIONARY_CONFIG"
+    | .operations.update.url = "https://example.test/api/entries/{code}"' "$root/config.json" > "$DICTIONARY_CONFIG"
 cat > create.json <<'JSON'
 {"code":"ci12345_profile","path":"/profile","permissions":["profile.read"],"browserPath":"/profile","teamName":"Профиль","projectKey":"ci12345","moduleKey":"profile"}
 JSON
@@ -54,7 +54,7 @@ request create create.json > preview
 grep -qx 'POST https://example.test/api/entries' preview
 request update update.json > preview
 grep -qx 'PATCH https://example.test/api/entries/ci12345_profile' preview
-! grep -q '"code"' preview
+sed '1d' preview | jq -e --slurpfile expected update.json '. == $expected[0]' >/dev/null
 [[ ! -e $CURL_TRACE ]]
 reject create update.json
 printf '{"code":"ci12345_profile"}\n' > bad.json
